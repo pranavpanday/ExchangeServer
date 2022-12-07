@@ -347,4 +347,5 @@ def order_book():
     return jsonify(result)
 
 if __name__ == '__main__':
+    print("Starting")
     app.run(port='5002')
