@@ -16,6 +16,7 @@ import send_tokens
 from algosdk import mnemonic
 from algosdk import account
 from web3 import Web3
+from eth_account import Account
 
 # TODO: make sure you implement connect_to_algo, send_tokens_algo, and send_tokens_eth
 from send_tokens import connect_to_algo, connect_to_eth, send_tokens_algo, send_tokens_eth
@@ -133,10 +134,9 @@ def get_eth_keys(filename = "eth_mnemonic.txt"):
     
     # TODO: Generate or read (using the mnemonic secret) 
     # the ethereum public/private keys
-    """w3.eth.account.enable_unaudited_hdwallet_features()
-    acct, mnemonic_secret = w3.eth.account.create_with_mnemonic()"""
-    mnemonic_secret = ""
-    acct = w3.eth.account.from_mnemonic(mnemonic_secret)
+    Account.enable_unaudited_hdwallet_features()
+    acct, mnemonic_secret = Account.create_with_mnemonic()
+    acct = acct == Account.from_mnemonic(mnemonic_secret)
     eth_pk = acct._address
     eth_sk = acct._private_key
     return eth_sk, eth_pk
