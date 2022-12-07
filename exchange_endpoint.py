@@ -332,7 +332,7 @@ def trade():
 
         # 3b. Fill the order (as in Exchange Server II) if the order is valid
         # 4. Execute the transactions
-        if sig_result and order_backed:
+        if result and order_backed:
             # TODO: Fill the order
             order = {}
             order['signature'] = content['sig']
