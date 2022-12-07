@@ -110,13 +110,12 @@ def check_sig(payload,sig):
 
 #checked
 def log_message(message_dict):
-    msg = json.dumps(message_dict)
-
     # TODO: Add message to the Log table
-    log = Log(logtime=datetime.now(), message=msg)
-    g.session.add(log)
+    fields = ['message']
+    msg = {'message': json.dumps(message_dict)}
+    l = Log(**{i: msg[i] for i in fields})
+    g.session.add(l)
     g.session.commit()
-    return True
 
 #checked
 def get_algo_keys():
