@@ -22,6 +22,8 @@ Base.metadata.bind = engine
 DBSession = sessionmaker(bind=engine)
 
 app = Flask(__name__)
+eth_pk, eth_sk = 0, 0
+algo_pk, algo_sk = 0, 0
 
 """ Pre-defined methods (do not need to change) """
 
