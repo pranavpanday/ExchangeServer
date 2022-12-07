@@ -307,28 +307,29 @@ def trade():
         
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
         order_backed = False
-        platform = content['platform']
-        if platform == "Ethereum":
-            id = content["payload"]["tx_id"]
-            sender_pk = content["payload"]["sender_pk"]
-            server_pk = address()
-            tx = w3.eth.get_transaction(id)
-            gas = tx["result"]["value"]
-            sender = tx["result"]["from"]
-            receiver = tx["result"]["to"]
-            if gas == sell_amount and sender == sender_pk and receiver == server_pk:
-                order_backed = True
+        if 'platform' in content.keys():
+            platform = content['platform']
+            if platform == "Ethereum":
+                id = content["payload"]["tx_id"]
+                sender_pk = content["payload"]["sender_pk"]
+                server_pk = address()
+                tx = w3.eth.get_transaction(id)
+                gas = tx["result"]["value"]
+                sender = tx["result"]["from"]
+                receiver = tx["result"]["to"]
+                if gas == sell_amount and sender == sender_pk and receiver == server_pk:
+                    order_backed = True
 
-        if platform == 'Algorand':
-            id = content["payload"]["tx_id"]
-            sender_pk = content["payload"]["sender_pk"]
-            server_pk = address()
-            tx = g.icl.search_transactions(txid=id)
-            amount = tx["transactions"][0]["payment-transaction"]["amount"]
-            sender = tx["transactions"][0]["sender"]
-            receiver = tx["transactions"][0]["payment-transaction"]["receiver"]
-            if amount == sell_amount and sender == sender_pk and receiver == server_pk:
-                order_backed = True
+            if platform == 'Algorand':
+                id = content["payload"]["tx_id"]
+                sender_pk = content["payload"]["sender_pk"]
+                server_pk = address()
+                tx = g.icl.search_transactions(txid=id)
+                amount = tx["transactions"][0]["payment-transaction"]["amount"]
+                sender = tx["transactions"][0]["sender"]
+                receiver = tx["transactions"][0]["payment-transaction"]["receiver"]
+                if amount == sell_amount and sender == sender_pk and receiver == server_pk:
+                    order_backed = True
 
         # 3b. Fill the order (as in Exchange Server II) if the order is valid
         # 4. Execute the transactions
