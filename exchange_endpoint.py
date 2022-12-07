@@ -27,6 +27,7 @@ app = Flask(__name__)
 
 @app.before_request
 def create_session():
+    print("In Create Session")
     g.session = scoped_session(DBSession)
 
 @app.teardown_appcontext
@@ -36,6 +37,7 @@ def shutdown_session(response_or_exc):
     g.session.remove()
 
 def connect_to_blockchains():
+    print("In connect_to_blockchains")
     try:
         # If g.acl has not been defined yet, then trying to query it fails
         acl_flag = False
