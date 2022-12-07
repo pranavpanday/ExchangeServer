@@ -86,6 +86,7 @@ import progressbar
 
 
 def connect_to_eth():
+    print("In connect_to_eth")
     IP_ADDR='3.23.118.2' #Private Ethereum
     PORT='8545'
 
