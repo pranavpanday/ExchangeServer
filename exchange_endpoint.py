@@ -147,7 +147,7 @@ def fill_order(order, txes=[]):
     # Validate the order has a payment to back it (make sure the counterparty also made a payment)
     # Make sure that you end up executing all resulting transactions!
     # insert order in order table
-    new_order = Order(sender_pk=order['sender_pk'], receiver_pk=order['receiver_pk'], buy_currency=order['buy_currency'], sell_currency=order['sell_currency'], buy_amount=order['buy_amount'], sell_amount=order['sell_amount'])   
+    new_order = Order(sender_pk=order['sender_pk'], receiver_pk=order['receiver_pk'], buy_currency=order['buy_currency'], sell_currency=order['sell_currency'], buy_amount=order['buy_amount'], sell_amount=order['sell_amount'], creator_id=order['creator_id'])
     g.session.add(new_order)
     g.session.commit()
     # check if there are any existing orders that match the new order
@@ -162,8 +162,8 @@ def fill_order(order, txes=[]):
     # set the counterparty_id to be the id of the other order
     new_order.counterparty_id = existing_order.id
     existing_order.counterparty_id = new_order.id
-    txdict = {'order_id': new_order.id, 'platform': order["sell_currency"], 'receiver_pk': order['receiver_pk'], 'order': existing_order, 'tx_amount': order["sell_amount"]}
-    txes.append(txdict)
+    tx_dict = {'order_id': new_order.id, 'platform': order["sell_currency"], 'receiver_pk': order['receiver_pk'], 'order': existing_order, 'tx_amount': order["sell_amount"]}
+    txes.append(tx_dict)
 
     # if counterparty sell_amount is less than buy_amount
     if new_order.buy_amount > existing_order.sell_amount:
@@ -182,7 +182,7 @@ def fill_order(order, txes=[]):
         child_order = Order(sender_pk=temp['sender_pk'], receiver_pk=temp['receiver_pk'], buy_currency=temp['buy_currency'], sell_currency=temp['sell_currency'], buy_amount=temp['buy_amount'], sell_amount=temp['sell_amount'], creator_id = temp['creator_id'])   
         g.session.add(child_order)
         g.session.commit()
-        txes.append(fill_order(temp))
+        txes = txes + fill(child_order)
 
     elif existing_order.buy_amount > new_order.sell_amount:
         # create a new order(here child_order) for remaining balance
@@ -200,8 +200,8 @@ def fill_order(order, txes=[]):
         child_order = Order(sender_pk=temp['sender_pk'], receiver_pk=temp['receiver_pk'], buy_currency=temp['buy_currency'], sell_currency=temp['sell_currency'], buy_amount=temp['buy_amount'], sell_amount=temp['sell_amount'], creator_id = temp['creator_id'])   
         g.session.add(child_order)
         g.session.commit()
-        txes.append(fill_order(temp))
-
+        txes = txes + fill(child_order)
+    
     return txes
 
 #checked
@@ -344,8 +344,8 @@ def trade():
             order['sell_currency'] = content['payload']['sell_currency']
             order['buy_amount'] = content['payload']['buy_amount']
             order['sell_amount'] = content['payload']['sell_amount']
-            txes = fill_order(order)
-            execute_txes(txes)
+            txs = fill_order(order)
+            execute_txes(txs)
         else:
             log_message(content['payload'])
             return jsonify(False)
