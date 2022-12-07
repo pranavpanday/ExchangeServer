@@ -264,6 +264,7 @@ def address():
         if content['platform'] == "Ethereum":
             #Your code here
             eth_sk, eth_pk = get_eth_keys()
+            print(eth_pk)
             return jsonify( eth_pk )
         if content['platform'] == "Algorand":
             #Your code here
