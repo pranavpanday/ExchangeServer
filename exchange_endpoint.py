@@ -22,12 +22,13 @@ Base.metadata.bind = engine
 DBSession = sessionmaker(bind=engine)
 
 app = Flask(__name__)
+eth_sk, eth_pk = None, None
+algo_sk, algo_pk = None, None
 
 """ Pre-defined methods (do not need to change) """
 
 @app.before_request
 def create_session():
-    print("In Create Session")
     g.session = scoped_session(DBSession)
 
 @app.teardown_appcontext
@@ -37,7 +38,6 @@ def shutdown_session(response_or_exc):
     g.session.remove()
 
 def connect_to_blockchains():
-    print("In connect_to_blockchains")
     try:
         # If g.acl has not been defined yet, then trying to query it fails
         acl_flag = False
@@ -254,7 +254,6 @@ def execute_txes(txes):
   
 @app.route('/address', methods=['POST'])
 def address():
-    print("In Address")
     if request.method == "POST":
         content = request.get_json(silent=True)
         if 'platform' not in content.keys():
@@ -278,7 +277,8 @@ def address():
 def trade():
     print( "In trade", file=sys.stderr )
     connect_to_blockchains()
-    get_keys()
+    #get_keys()
+    w3 = Web3()
     server_pk = address()
     if request.method == "POST":
         content = request.get_json(silent=True)
