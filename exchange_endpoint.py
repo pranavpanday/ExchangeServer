@@ -307,7 +307,7 @@ def trade():
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
         order_backed = False
         server_pk = address()
-        if (server_pk is not jsonify( "Error: no platform provided" )) and (server_pk is not jsonify( f"Error: invalid platform provided: {content["payload"]["platform"]}" )):
+        if server_pk is not jsonify( "Error: no platform provided" ):
             if content["payload"]["platform"] == "Ethereum":
                 id = content["payload"]["tx_id"]
                 sell_amount = content["payload"]["sell_amount"]
