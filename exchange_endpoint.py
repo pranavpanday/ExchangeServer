@@ -359,11 +359,22 @@ def order_book():
     fields = [ "buy_currency", "sell_currency", "buy_amount", "sell_amount", "signature", "tx_id", "receiver_pk", "sender_pk" ]
     
     # Same as before
+    """
     temp = g.session.query(Order).all()
     result = {"data": []}
     for i in temp:
         data = {'sender_pk': i.sender_pk, 'receiver_pk': i.receiver_pk, 'buy_currency': i.buy_currency, 'sell_currency': i.sell_currency, 'buy_amount': i.buy_amount, 'sell_amount': i.sell_amount, 'signature': i.signature}
         result["data"].append(data)
+    return jsonify(result)
+    """
+    temp_list = []
+    for i in g.session.query(Order).all():
+        temp = {'sender_pk': i.sender_pk, 'receiver_pk': i.receiver_pk, 'buy_currency': i.buy_currency, 'sell_currency': i.sell_currency, 'buy_amount': i.buy_amount, 'sell_amount': i.sell_amount, 'tx_id': i.tx_id}
+        result = g.session.query(TX).filter(TX.order_id == i.id).first()
+        temp["tx_id"] = result.tx_id
+        temp_list.append(temp)
+
+    result = {'data': temp_list}
     return jsonify(result)
 
 #checked
