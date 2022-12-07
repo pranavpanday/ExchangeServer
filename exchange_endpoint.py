@@ -346,7 +346,7 @@ def trade():
             txes = fill_order(order)
             execute_txes(txes)
         else:
-            log_message(payload)
+            log_message(content["payload"])
             return jsonify(False)
 
         # If all goes well, return jsonify(True). else return jsonify(False)
