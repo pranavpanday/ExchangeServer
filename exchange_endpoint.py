@@ -306,7 +306,7 @@ def trade():
         
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
         order_backed = False
-        platform = content["payload"]["platform"]
+        platform = content['platform']
         if platform == "Ethereum":
             id = content["payload"]["tx_id"]
             sender_pk = content["payload"]["sender_pk"]
