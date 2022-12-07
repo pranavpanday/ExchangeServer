@@ -6,7 +6,6 @@ from algosdk import account
 from algosdk.future import transaction
 
 def connect_to_algo(connection_type=''):
-    print("In connect_to_algo")
     #Connect to Algorand node maintained by PureStake
     algod_token = "B3SU4KcVKi94Jap2VXkK83xx38bsv95K5UZm2lab"
     if connection_type == "indexer":
@@ -87,7 +86,6 @@ import progressbar
 
 
 def connect_to_eth():
-    print("In connect_to_eth")
     IP_ADDR='3.23.118.2' #Private Ethereum
     PORT='8545'
 
