@@ -309,6 +309,7 @@ def trade():
         order_backed = False
         if content["payload"]["platform"] == "Ethereum":
             id = content["payload"]["tx_id"]
+            sell_amount = content["payload"]["sell_amount"]
             sender_pk = content["payload"]["sender_pk"]
             server_pk = address()
             tx = w3.eth.get_transaction(id)
@@ -320,6 +321,7 @@ def trade():
 
         if content["payload"]["platform"] == 'Algorand':
             id = content["payload"]["tx_id"]
+            sell_amount = content["payload"]["sell_amount"]
             sender_pk = content["payload"]["sender_pk"]
             server_pk = address()
             tx = g.icl.search_transactions(txid=id)
