@@ -134,9 +134,9 @@ def get_eth_keys(filename = "eth_mnemonic.txt"):
     # TODO: Generate or read (using the mnemonic secret) 
     # the ethereum public/private keys
     Account.enable_unaudited_hdwallet_features()
-    acct, mnemonic_secret = Account.create_with_mnemonic()
-    eth_pk = acct._address
-    eth_sk = acct._private_key
+    acct, mnemonic_secret = eth_account.Account.create_with_mnemonic()
+    eth_pk = acct.address
+    eth_sk = acct.key
     return eth_sk, eth_pk
 
 #checked
