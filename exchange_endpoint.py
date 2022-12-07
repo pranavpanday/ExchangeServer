@@ -275,6 +275,7 @@ def trade():
     print( "In trade", file=sys.stderr )
     connect_to_blockchains()
     get_keys()
+    server_pk = address()
     if request.method == "POST":
         content = request.get_json(silent=True)
         columns = [ "buy_currency", "sell_currency", "buy_amount", "sell_amount", "platform", "tx_id", "receiver_pk"]
@@ -308,7 +309,7 @@ def trade():
 
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
         result0 = False
-        if check_backing(content["payload"], content["sig"], address()):
+        if check_backing(content["payload"], content["sig"], server_pk):
             result0 = True
 
         # 3b. Fill the order (as in Exchange Server II) if the order is valid
