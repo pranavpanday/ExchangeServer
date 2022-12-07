@@ -307,8 +307,7 @@ def trade():
         
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
         order_backed = False
-        platform = content["payload"]["platform"]
-        if platform == "Ethereum":
+        if content["payload"]["platform"] == "Ethereum":
             id = content["payload"]["tx_id"]
             sender_pk = content["payload"]["sender_pk"]
             server_pk = address()
@@ -319,7 +318,7 @@ def trade():
             if gas == sell_amount and sender == sender_pk and receiver == server_pk:
                 order_backed = True
 
-        if platform == 'Algorand':
+        if content["payload"]["platform"] == 'Algorand':
             id = content["payload"]["tx_id"]
             sender_pk = content["payload"]["sender_pk"]
             server_pk = address()
