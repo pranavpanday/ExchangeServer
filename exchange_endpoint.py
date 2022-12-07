@@ -313,9 +313,9 @@ def trade():
                 sell_amount = content["payload"]["sell_amount"]
                 sender_pk = content["payload"]["sender_pk"]
                 tx = w3.eth.get_transaction(id)
-                gas = tx["result"]["value"]
-                sender = tx["result"]["from"]
-                receiver = tx["result"]["to"]
+                gas = tx['value']
+                sender = tx['from']
+                receiver = tx['to']
                 if gas == sell_amount and sender == sender_pk and receiver == server_pk:
                     order_backed = True
 
