@@ -305,6 +305,7 @@ def trade():
         # 2. Add the order to the table
         
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
+        """
         order_backed = False
         server_pk = address()
         if server_pk is not jsonify( "Error: no platform provided" ):
@@ -329,10 +330,10 @@ def trade():
                 receiver = tx["transactions"][0]["payment-transaction"]["receiver"]
                 if amount == sell_amount and sender == sender_pk and receiver == server_pk:
                     order_backed = True
-
+        """
         # 3b. Fill the order (as in Exchange Server II) if the order is valid
         # 4. Execute the transactions
-        if result and order_backed:
+        if result: #and order_backed:
             # TODO: Fill the order
             order = {}
             order['signature'] = content['sig']
