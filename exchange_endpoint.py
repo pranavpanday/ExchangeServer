@@ -143,11 +143,12 @@ def get_algo_keys():
     return algo_sk, algo_pk
 
 
-def get_eth_keys(filename = "eth_mnemonic.txt"):
+def get_eth_keys():
     w3 = Web3()
     # TODO: Generate or read (using the mnemonic secret) 
     # the ethereum public/private keys
-    w3.eth.account.enable_unaudited_hdwallet_features()
+    mnemonic = "year frozen vote review infant almost burst love pet skin smile child"
+    eth_account.Account.enable_unaudited_hdwallet_features()
     acct, mnemonic_secret = w3.eth.account.create_with_mnemonic()
     acct = w3.eth.account.from_mnemonic(mnemonic_secret)
     eth_pk = acct._address
