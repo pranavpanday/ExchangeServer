@@ -151,10 +151,10 @@ def fill_order(order, txes=[]):
             filledTest = True
         else:
             filledTest = False
-        buyCurrencyMatch = (transaction.buy_currency == order_obj.sell_currency)
-        sellCurrencyMatch = (transaction.sell_currency == order_obj.buy_currency)
+        buyCurrencyMatch = (transaction.buy_currency == order.sell_currency)
+        sellCurrencyMatch = (transaction.sell_currency == order.buy_currency)
         transactionSellRate = (transaction.sell_amount / transaction.buy_amount)
-        orderRate = (order_obj.buy_amount / order_obj.sell_amount)
+        orderRate = (order.buy_amount / order.sell_amount)
         exchangeRatePass = (transactionSellRate >= orderRate)
 
         if filledTest and buyCurrencyMatch and sellCurrencyMatch and exchangeRatePass:
@@ -165,12 +165,12 @@ def fill_order(order, txes=[]):
 
     if finalTransaction is not None:
         finalTransactionSellRate = (finalTransaction.sell_amount / finalTransaction.buy_amount)
-        order_obj.filled = datetime.now()
+        order.filled = datetime.now()
         finalTransaction.filled = datetime.now()
-        g.session.add(order_obj)
+        g.session.add(order)
         g.session.commit()
-        order_obj.counterparty_id = finalTransaction.id
-        finalTransaction.counterparty_id = order_obj.id
+        order.counterparty_id = finalTransaction.id
+        finalTransaction.counterparty_id = order.id
 
         if order_obj.buy_amount == finalTransaction.sell_amount > 0:
             FirstOrder = {
@@ -181,11 +181,11 @@ def fill_order(order, txes=[]):
                 "tx_id": finalTransaction.tx_id
             }
             SecondOrder = {
-                "receiver_pk": order_obj.receiver_pk,
-                "amount": order_obj.buy_amount,
-                "platform": order_obj.buy_currency,
-                "order_id": order_obj.id,
-                "tx_id": order_obj.tx_id
+                "receiver_pk": order.receiver_pk,
+                "amount": order.buy_amount,
+                "platform": order.buy_currency,
+                "order_id": order.id,
+                "tx_id": order.tx_id
             }
             txes.append(FirstOrder)
             txes.append(SecondOrder)
@@ -199,48 +199,48 @@ def fill_order(order, txes=[]):
                 "tx_id": finalTransaction.tx_id
             }
             SecondOrder = {
-                "receiver_pk": order_obj.receiver_pk,
+                "receiver_pk": order.receiver_pk,
                 "amount": finalTransaction.sell_amount,
-                "platform": order_obj.buy_currency,
-                "order_id": order_obj.id,
-                "tx_id": order_obj.tx_id
+                "platform": order.buy_currency,
+                "order_id": order.id,
+                "tx_id": order.tx_id
             }
             txes.append(FirstOrder)
             txes.append(SecondOrder)
             
-            newBuyAmount = order_obj.buy_amount - finalTransaction.sell_amount
+            newBuyAmount = order.buy_amount - finalTransaction.sell_amount
             newSellAmount = newBuyAmount / orderRate
             newSellAmount = math.ceil(newSellAmount)
 
-            order_dict = Order(buy_currency=order_obj.buy_currency,
-                               sell_currency=order_obj.sell_currency,
+            order_dict = Order(buy_currency=order.buy_currency,
+                               sell_currency=order.sell_currency,
                                buy_amount=newBuyAmount,
                                sell_amount=newSellAmount,
-                               sender_pk=order_obj.sender_pk,
-                               receiver_pk=order_obj.receiver_pk,
-                               creator_id=order_obj.id,
-                               tx_id=order_obj.tx_id)
+                               sender_pk=order.sender_pk,
+                               receiver_pk=order.receiver_pk,
+                               creator_id=order.id,
+                               tx_id=order.tx_id)
             fill_order(order_dict)
 
-        elif finalTransaction.sell_amount > order_obj.buy_amount > 0:
+        elif finalTransaction.sell_amount > order.buy_amount > 0:
             FirstOrder = {
                 "receiver_pk": finalTransaction.receiver_pk,
-                "amount": order_obj.sell_amount,
+                "amount": order.sell_amount,
                 "platform": finalTransaction.buy_currency,
                 "order_id": finalTransaction.id,
                 "tx_id": finalTransaction.tx_id
             }
             SecondOrder = {
-                "receiver_pk": order_obj.receiver_pk,
-                "amount": order_obj.buy_amount,
-                "platform": order_obj.buy_currency,
-                "order_id": order_obj.id,
-                "tx_id": order_obj.tx_id
+                "receiver_pk": order.receiver_pk,
+                "amount": order.buy_amount,
+                "platform": order.buy_currency,
+                "order_id": order.id,
+                "tx_id": order.tx_id
             }
             txes.append(FirstOrder)
             txes.append(SecondOrder)
 
-            newSellAmount = finalTransaction.sell_amount - order_obj.buy_amount
+            newSellAmount = finalTransaction.sell_amount - order.buy_amount
             newBuyAmount = newSellAmount / finalTransactionSellRate
             newBuyAmount = math.floor(newBuyAmount)
             
@@ -260,7 +260,7 @@ def fill_order(order, txes=[]):
             fill_order(order_dict)
 
     else:
-        g.session.add(order_obj)
+        g.session.add(order)
         g.session.commit()
 
     return txes
