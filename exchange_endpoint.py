@@ -371,7 +371,7 @@ def order_book():
             "signature": order.signature,
             "tx_id": order.tx_id
         }
-        tempk.append(new_order.copy())
+        temp.append(new_order.copy())
     result = {'data': temp}
     return result
 
