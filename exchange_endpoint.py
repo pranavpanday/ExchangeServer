@@ -13,8 +13,6 @@ import math
 import sys
 import traceback
 import send_tokens
-import copy
-
 # TODO: make sure you implement connect_to_algo, send_tokens_algo, and send_tokens_eth
 from send_tokens import connect_to_algo, connect_to_eth, send_tokens_algo, send_tokens_eth
 from algosdk import mnemonic
@@ -22,27 +20,21 @@ from algosdk import account
 from eth_account import Account
 from web3 import Web3
 from models import Base, Order, TX, Log
-
 engine = create_engine('sqlite:///orders.db')
 Base.metadata.bind = engine
 DBSession = sessionmaker(bind=engine)
-
 app = Flask(__name__)
 eth_pk, eth_sk = 0, 0
 algo_pk, algo_sk = 0, 0
-
 """ Pre-defined methods (do not need to change) """
-
 @app.before_request
 def create_session():
     g.session = scoped_session(DBSession)
-
 @app.teardown_appcontext
 def shutdown_session(response_or_exc):
     sys.stdout.flush()
     g.session.commit()
     g.session.remove()
-
 def connect_to_blockchains():
     try:
         # If g.acl has not been defined yet, then trying to query it fails
@@ -74,7 +66,6 @@ def connect_to_blockchains():
         print("Trying to connect to algorand indexer client again")
         print(traceback.format_exc())
         g.icl = connect_to_algo(connection_type='indexer')
-
         
     try:
         w3_flag = False
@@ -89,13 +80,25 @@ def connect_to_blockchains():
         print("Trying to connect to web3 again")
         print(traceback.format_exc())
         g.w3 = connect_to_eth()
-
-    return g.acl, g.icl, g.w3
-
+        
 """ End of pre-defined methods """
         
 """ Helper Methods (skeleton code for you to implement) """
-
+#checked
+def check_sig(payload,sig):
+    sender_pk = payload["sender_pk"]
+    platform = payload["platform"]
+    message = json.dumps(payload)
+    result = False
+    if platform == "Ethereum":
+        m = eth_account.messages.encode_defunct(text=message)
+        se = hex(int(sig, 16))
+        if eth_account.Account.recover_message(m, signature=se) == sender_pk:
+            result = True
+    elif platform == "Algorand":
+        if algosdk.util.verify_bytes(message.encode("utf-8"), sig, sender_pk):
+            result = True
+    return result
 #checked
 def log_message(message_dict):
     # TODO: Add message to the Log table
@@ -104,7 +107,6 @@ def log_message(message_dict):
     l = Log(**{i: msg[i] for i in fields})
     g.session.add(l)
     g.session.commit()
-
 #checked
 def get_algo_keys():
     
@@ -114,7 +116,6 @@ def get_algo_keys():
     algo_sk = mnemonic.to_private_key(mnemonic_secret)
     algo_pk = mnemonic.to_public_key(mnemonic_secret)
     return algo_sk, algo_pk
-
 #checked
 def get_eth_keys(filename = "eth_mnemonic.txt"):
     w3 = Web3()
@@ -126,7 +127,6 @@ def get_eth_keys(filename = "eth_mnemonic.txt"):
     eth_pk = acct.address
     eth_sk = acct.key
     return eth_sk, eth_pk
-
 #checked
 def fill_order(order, txes=[]):
     # TODO: 
@@ -134,140 +134,61 @@ def fill_order(order, txes=[]):
     # Validate the order has a payment to back it (make sure the counterparty also made a payment)
     # Make sure that you end up executing all resulting transactions!
     # insert order in order table
-    platforms = ["Algorand", "Ethereum"]
-    buy_currency = order.buy_currency
-    sell_currency = order.sell_currency
-    buy_amount = order.buy_amount
-    sell_amount = order.sell_amount
-    sender_pk = order.sender_pk
-    receiver_pk = order.receiver_pk
-    creatorID = order.creator_id
-    tx_id = order.tx_id
-    maxExchangeRate = 0
-    finalTransaction = None
-
-    for transaction in g.session.query(Order):
-        if transaction.filled is None:
-            filledTest = True
-        else:
-            filledTest = False
-        buyCurrencyMatch = (transaction.buy_currency == order.sell_currency)
-        sellCurrencyMatch = (transaction.sell_currency == order.buy_currency)
-        transactionSellRate = (transaction.sell_amount / transaction.buy_amount)
-        orderRate = (order.buy_amount / order.sell_amount)
-        exchangeRatePass = (transactionSellRate >= orderRate)
-
-        if filledTest and buyCurrencyMatch and sellCurrencyMatch and exchangeRatePass:
-            spread = transactionSellRate - orderRate
-            if spread >= maxExchangeRate:
-                maxExchangeRate = spread
-                finalTransaction = transaction
-
-    if finalTransaction is not None:
-        finalTransactionSellRate = (finalTransaction.sell_amount / finalTransaction.buy_amount)
-        order.filled = datetime.now()
-        finalTransaction.filled = datetime.now()
-        g.session.add(order)
+    new_order = Order(sender_pk=order['sender_pk'], receiver_pk=order['receiver_pk'], buy_currency=order['buy_currency'], sell_currency=order['sell_currency'], buy_amount=order['buy_amount'], sell_amount=order['sell_amount'])   
+    g.session.add(new_order)
+    g.session.commit()
+    # check if there are any existing orders that match the new order
+    existing_order = g.session.query(Order).filter(Order.filled == None).filter(Order.buy_currency == new_order.sell_currency).filter(Order.sell_currency == new_order.buy_currency).filter(Order.sell_amount/Order.buy_amount >= new_order.buy_amount/new_order.sell_amount).first()
+    if existing_order is None:
+        return
+    # current timestamp
+    ts = datetime.now()
+    # set the filled field to be the current timestamp on both orders
+    new_order.filled = ts
+    existing_order.filled = ts
+    # set the counterparty_id to be the id of the other order
+    new_order.counterparty_id = existing_order.id
+    existing_order.counterparty_id = new_order.id
+    txdict = {'order_id': new_order.id, 'platform': order["sell_currency"], 'receiver_pk': order['receiver_pk'], 'order': existing_order, 'tx_amount': order["sell_amount"]}
+    txes.append(txdict)
+    # if counterparty sell_amount is less than buy_amount
+    if new_order.buy_amount > existing_order.sell_amount:
+        # create a new order(here child_order) for remaining balance
+        temp = copy.deepcopy(order)
+        remaining_balance = new_order.buy_amount - existing_order.sell_amount
+        # the sell_amount of the new order can be any value such that the implied exchange rate of the new order is at least that of the old order
+        sell = remaining_balance * new_order.sell_amount/new_order.buy_amount
+        # the new order should have the creator_id field set to the id of its parent order;  the new order should have the same pk and platform as its parent order
+        temp['creator_id'] = new_order.id
+        temp['sender_pk'] = new_order.sender_pk
+        temp['buy_currency'] = new_order.buy_currency
+        temp['sell_currency'] = new_order.sell_currency
+        temp['buy_amount'] = remaining_balance
+        temp['sell_amount'] = sell
+        child_order = Order(sender_pk=temp['sender_pk'], receiver_pk=temp['receiver_pk'], buy_currency=temp['buy_currency'], sell_currency=temp['sell_currency'], buy_amount=temp['buy_amount'], sell_amount=temp['sell_amount'], creator_id = temp['creator_id'])   
+        g.session.add(child_order)
         g.session.commit()
-        order.counterparty_id = finalTransaction.id
-        finalTransaction.counterparty_id = order.id
-
-        if order.buy_amount == finalTransaction.sell_amount > 0:
-            FirstOrder = {
-                "receiver_pk": finalTransaction.receiver_pk,
-                "amount": finalTransaction.buy_amount,
-                "platform": finalTransaction.buy_currency,
-                "order_id": finalTransaction.id,
-                "tx_id": finalTransaction.tx_id
-            }
-            SecondOrder = {
-                "receiver_pk": order.receiver_pk,
-                "amount": order.buy_amount,
-                "platform": order.buy_currency,
-                "order_id": order.id,
-                "tx_id": order.tx_id
-            }
-            txes.append(FirstOrder)
-            txes.append(SecondOrder)
-
-        elif order.buy_amount > finalTransaction.sell_amount > 0:
-            FirstOrder = {
-                "receiver_pk": finalTransaction.receiver_pk,
-                "amount": finalTransaction.buy_amount,
-                "platform": finalTransaction.buy_currency,
-                "order_id": finalTransaction.id,
-                "tx_id": finalTransaction.tx_id
-            }
-            SecondOrder = {
-                "receiver_pk": order.receiver_pk,
-                "amount": finalTransaction.sell_amount,
-                "platform": order.buy_currency,
-                "order_id": order.id,
-                "tx_id": order.tx_id
-            }
-            txes.append(FirstOrder)
-            txes.append(SecondOrder)
-            
-            newBuyAmount = order.buy_amount - finalTransaction.sell_amount
-            newSellAmount = newBuyAmount / orderRate
-            newSellAmount = math.ceil(newSellAmount)
-
-            order_dict = Order(buy_currency=order.buy_currency,
-                               sell_currency=order.sell_currency,
-                               buy_amount=newBuyAmount,
-                               sell_amount=newSellAmount,
-                               sender_pk=order.sender_pk,
-                               receiver_pk=order.receiver_pk,
-                               creator_id=order.id,
-                               tx_id=order.tx_id)
-            fill_order(order_dict)
-
-        elif finalTransaction.sell_amount > order.buy_amount > 0:
-            FirstOrder = {
-                "receiver_pk": finalTransaction.receiver_pk,
-                "amount": order.sell_amount,
-                "platform": finalTransaction.buy_currency,
-                "order_id": finalTransaction.id,
-                "tx_id": finalTransaction.tx_id
-            }
-            SecondOrder = {
-                "receiver_pk": order.receiver_pk,
-                "amount": order.buy_amount,
-                "platform": order.buy_currency,
-                "order_id": order.id,
-                "tx_id": order.tx_id
-            }
-            txes.append(FirstOrder)
-            txes.append(SecondOrder)
-
-            newSellAmount = finalTransaction.sell_amount - order.buy_amount
-            newBuyAmount = newSellAmount / finalTransactionSellRate
-            newBuyAmount = math.floor(newBuyAmount)
-            
-            if (newBuyAmount - 1 < 0):
-                newBuyAmount = 1
-                newSellAmount += (1 * finalTransactionSellRate)
-                newSellAmount = math.ceil(newSellAmount)
-
-            order_dict = Order(buy_currency=finalTransaction.buy_currency,
-                               sell_currency=finalTransaction.sell_currency,
-                               buy_amount=newBuyAmount,
-                               sell_amount=newSellAmount,
-                               sender_pk=finalTransaction.sender_pk,
-                               receiver_pk=finalTransaction.receiver_pk,
-                               creator_id=finalTransaction.id,
-                               tx_id=finalTransaction.tx_id)
-            fill_order(order_dict)
-
-    else:
-        g.session.add(order)
+        txes.append(fill_order(temp))
+    elif existing_order.buy_amount > new_order.sell_amount:
+        # create a new order(here child_order) for remaining balance
+        temp = copy.deepcopy(order)
+        remaining_balance = existing_order.buy_amount - new_order.sell_amount
+        # the sell_amount of the new order can be any value such that the implied exchange rate of the new order is at least that of the old order
+        sell = remaining_balance * existing_order.sell_amount/existing_order.buy_amount
+        # the new order should have the creator_id field set to the id of its parent order; the new order should have the same pk and platform as its parent order
+        temp['creator_id'] = existing_order.id
+        temp['sender_pk'] = existing_order.sender_pk
+        temp['buy_currency'] = existing_order.buy_currency
+        temp['sell_currency'] = existing_order.sell_currency
+        temp['buy_amount'] = remaining_balance
+        temp['sell_amount'] = sell
+        child_order = Order(sender_pk=temp['sender_pk'], receiver_pk=temp['receiver_pk'], buy_currency=temp['buy_currency'], sell_currency=temp['sell_currency'], buy_amount=temp['buy_amount'], sell_amount=temp['sell_amount'], creator_id = temp['creator_id'])   
+        g.session.add(child_order)
         g.session.commit()
-
+        txes.append(fill_order(temp))
     return txes
-
 #checked
 def execute_txes(txes):
-    g.acl, g.icl, g.w3 = connect_to_blockchains()
     if txes is None:
         return True
     if len(txes) == 0:
@@ -276,43 +197,33 @@ def execute_txes(txes):
     print( f"IDs = {[tx['order_id'] for tx in txes]}" )
     eth_sk, eth_pk = get_eth_keys()
     algo_sk, algo_pk = get_algo_keys()
-
+    
     if not all( tx['platform'] in ["Algorand","Ethereum"] for tx in txes ):
         print( "Error: execute_txes got an invalid platform!" )
         print( tx['platform'] for tx in txes )
-
     algo_txes = [tx for tx in txes if tx['platform'] == "Algorand" ]
     eth_txes = [tx for tx in txes if tx['platform'] == "Ethereum" ]
-
     # TODO: 
     #       1. Send tokens on the Algorand and eth testnets, appropriately
     #          We've provided the send_tokens_algo and send_tokens_eth skeleton methods in send_tokens.py
     #       2. Add all transactions to the TX table
-    for tx_eth in eth_txes:
-        tx_id = send_tokens_eth(g.w3, eth_sk, tx_eth)
-        if tx_id is not None:
-            txObj = TX(platform='Ethereum',
-                        receiver_pk=tx_eth['receiver_pk'],
-                        order_id=tx_eth['order_id'],
-                        tx_id=tx_id)
-            g.session.add(txObj)
-            g.session.commit()
-        txes.remove(tx_eth)
-
-    for tx_algo in algo_txes:
-        tx_id = send_tokens_algo(g.acl, algo_sk, tx_algo)
-        if tx_id is not None:
-            txObj = TX(platform='Algorand',
-                        receiver_pk=tx_algo['receiver_pk'],
-                        order_id=tx_algo['order_id'],
-                        tx_id=tx_id)
-            g.session.add(txObj)
-            g.session.commit()
-        txes.remove(tx_algo)
-
-
+    algo_txid = send_tokens_algo(g.acl, algo_sk, algo_txes)
+    eth_txid = send_tokens_eth(w3, eth_sk, eth_txes)
+    i = 0
+    for tx in algo_txes:
+        t = TX(order_id = tx.order_id, tx_id = algo_txid[i])
+        print(t)
+        g.session.add(t)
+        g.session.commit()
+        i = i + 1
+    j = 0
+    for tx in eth_txes:
+        t = TX(order_id = tx.order_id, tx_id = eth_txid[j])
+        print(t)
+        g.session.add(t)
+        g.session.commit()
+        j = j + 1
 """ End of Helper methods"""
-
 #checked
 @app.route('/address', methods=['POST'])
 def address():
@@ -331,7 +242,6 @@ def address():
         if content['platform'] == "Algorand":
             algo_sk, algo_pk = get_algo_keys()
             return jsonify( algo_pk )
-
 #checked
 @app.route('/trade', methods=['POST'])
 def trade():
@@ -363,118 +273,78 @@ def trade():
         # Your code here
         
         # 1. Check the signature
-
+        # TODO: Check the signature
+        result = False
+        if check_sig(content["payload"], content["sig"]):
+            result = True
+        
         # 2. Add the order to the table
         
         # 3a. Check if the order is backed by a transaction equal to the sell_amount (this is new)
+        order_backed = False
+        server_pk = address()
+        if server_pk is not jsonify( "Error: no platform provided" ):
+            if content["payload"]["platform"] == "Ethereum":
+                id = content["payload"]["tx_id"]
+                sell_amount = content["payload"]["sell_amount"]
 
+    
+          
+            
+    
+
+          
+    
+    
+  
+                sender_pk = content["payload"]["sender_pk"]
+                tx = w3.eth.get_transaction(id)
+                gas = tx['value']
+                sender = tx['from']
+                receiver = tx['to']
+                if gas == sell_amount and sender == sender_pk and receiver == server_pk:
+                    order_backed = True
+            if content["payload"]["platform"] == 'Algorand':
+                id = content["payload"]["tx_id"]
+                sell_amount = content["payload"]["sell_amount"]
+                sender_pk = content["payload"]["sender_pk"]
+                tx = g.icl.search_transactions(txid=id)
+                amount = tx["transactions"][0]["payment-transaction"]["amount"]
+                sender = tx["transactions"][0]["sender"]
+                receiver = tx["transactions"][0]["payment-transaction"]["receiver"]
+                if amount == sell_amount and sender == sender_pk and receiver == server_pk:
+                    order_backed = True
         # 3b. Fill the order (as in Exchange Server II) if the order is valid
-        
         # 4. Execute the transactions
-        
+        if result and order_backed:
+            # TODO: Fill the order
+            order = {}
+            order['signature'] = content['sig']
+            order['sender_pk'] = content['payload']['sender_pk']
+            order['receiver_pk'] = content['payload']['receiver_pk']
+            order['buy_currency'] = content['payload']['buy_currency']
+            order['sell_currency'] = content['payload']['sell_currency']
+            order['buy_amount'] = content['payload']['buy_amount']
+            order['sell_amount'] = content['payload']['sell_amount']
+            txes = fill_order(order)
+            execute_txes(txes)
+        else:
+            log_message(content['payload'])
+            return jsonify(False)
         # If all goes well, return jsonify(True). else return jsonify(False)
-        if content['payload']['platform'] == 'Algorand':
-            payload = content['payload']
-            data = json.dumps(payload)
-            signature = content['sig']
-            if signature is None:
-                return jsonify(False)
-            for item in payload:
-                if item is None:
-                    return jsonify(False)
-            sender_pk = payload['sender_pk']
-
-            if algosdk.util.verify_bytes(data.encode('utf-8'), signature, sender_pk):
-                orderObj = Order(signature=content['sig'], 
-                                  sender_pk=payload['sender_pk'],
-                                  receiver_pk=payload['receiver_pk'],
-                                  buy_currency=payload['buy_currency'],
-                                  sell_currency=payload['sell_currency'],
-                                  buy_amount=payload['buy_amount'],
-                                  sell_amount=payload['sell_amount'],
-                                  tx_id=payload['tx_id'])
-                tx_id = payload['tx_id']
-                g.session.add(orderObj)
-                g.session.commit()
-                response = g.icl.search_transactions(txid=tx_id)
-                tx = response.get('transactions')
-                sell_amount = payload['sell_amount']
-                if len(tx) > 0:
-                    amount = tx[0].get('payment-transaction').get('amount')
-                    receiver = tx[0].get('payment-transaction').get('receiver')
-                    if (amount != sell_amount):
-                        return jsonify(False)
-                    if (algo_pk != receiver):
-                        return jsonify(False)
-                txes = fill_order(orderObj)
-                execute_txes(txes)
-                return jsonify(True)
-            else:
-                log_message(content['payload'])
-                return jsonify(False)
-
-        elif content['payload']['platform'] == 'Ethereum':
-            payload = content['payload']
-            data = json.dumps(payload)
-            eth_encoded_msg = eth_account.messages.encode_defunct(text=data)
-            signature = content['sig']
-            public_key = payload['sender_pk']
-            if signature is None:
-                return jsonify(False)
-            for item in payload:
-                if item is None:
-                    return jsonify(False)
-            if eth_account.Account.recover_message(eth_encoded_msg, signature=signature) == public_key:
-                orderObj = Order(signature=content['sig'],
-                                  sender_pk=payload['sender_pk'],
-                                  receiver_pk=payload['receiver_pk'],
-                                  buy_currency=payload['buy_currency'],
-                                  sell_currency=payload['sell_currency'],
-                                  buy_amount=payload['buy_amount'],
-                                  sell_amount=payload['sell_amount'],
-                                  tx_id=payload['tx_id'])
-                g.session.add(orderObj)
-                g.session.commit()
-                sell_amount = payload['sell_amount']
-                transaction = g.w3.eth.get_transaction(payload['tx_id'])
-                amount = transaction['value']
-                receiver = transaction['to']
-                if (amount != sell_amount):
-                    return jsonify(False)
-                if (eth_pk != receiver):
-                    return jsonify(False)
-                txes = fill_order(orderObj)
-                execute_txes(txes)
-                return jsonify(True)
-
-            else:
-                log_message(content['payload'])
-                return jsonify(False)
-
         return jsonify(True)
-
 #checked
 @app.route('/order_book')
 def order_book():
     fields = [ "buy_currency", "sell_currency", "buy_amount", "sell_amount", "signature", "tx_id", "receiver_pk", "sender_pk" ]
-
+    
     # Same as before
-    temp = []
-    for order in g.session.query(Order):
-        new_order = {
-            "sender_pk": order.sender_pk,
-            "receiver_pk": order.receiver_pk,
-            "buy_currency": order.buy_currency,
-            "sell_currency": order.sell_currency,
-            "buy_amount": order.buy_amount,
-            "sell_amount": order.sell_amount,
-            "signature": order.signature,
-            "tx_id": order.tx_id
-        }
-        temp.append(new_order.copy())
-    result = {'data': temp}
-    return result
-
+    temp = g.session.query(Order).all()
+    result = {"data": []}
+    for i in temp:
+        data = {'sender_pk': i.sender_pk, 'receiver_pk': i.receiver_pk, 'buy_currency': i.buy_currency, 'sell_currency': i.sell_currency, 'buy_amount': i.buy_amount, 'sell_amount': i.sell_amount, 'signature': i.signature}
+        result["data"].append(data)
+    return jsonify(result)
 #checked
 if __name__ == '__main__':
     app.run(port='5002')
