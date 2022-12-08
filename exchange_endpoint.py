@@ -13,6 +13,7 @@ import math
 import sys
 import traceback
 import send_tokens
+
 # TODO: make sure you implement connect_to_algo, send_tokens_algo, and send_tokens_eth
 from send_tokens import connect_to_algo, connect_to_eth, send_tokens_algo, send_tokens_eth
 from algosdk import mnemonic
@@ -20,21 +21,26 @@ from algosdk import account
 from eth_account import Account
 from web3 import Web3
 from models import Base, Order, TX, Log
+
 engine = create_engine('sqlite:///orders.db')
 Base.metadata.bind = engine
 DBSession = sessionmaker(bind=engine)
 app = Flask(__name__)
+
 eth_pk, eth_sk = 0, 0
 algo_pk, algo_sk = 0, 0
+
 """ Pre-defined methods (do not need to change) """
 @app.before_request
 def create_session():
     g.session = scoped_session(DBSession)
+    
 @app.teardown_appcontext
 def shutdown_session(response_or_exc):
     sys.stdout.flush()
     g.session.commit()
     g.session.remove()
+
 def connect_to_blockchains():
     try:
         # If g.acl has not been defined yet, then trying to query it fails
@@ -99,6 +105,7 @@ def check_sig(payload,sig):
         if algosdk.util.verify_bytes(message.encode("utf-8"), sig, sender_pk):
             result = True
     return result
+
 #checked
 def log_message(message_dict):
     # TODO: Add message to the Log table
@@ -107,6 +114,7 @@ def log_message(message_dict):
     l = Log(**{i: msg[i] for i in fields})
     g.session.add(l)
     g.session.commit()
+
 #checked
 def get_algo_keys():
     
@@ -116,6 +124,7 @@ def get_algo_keys():
     algo_sk = mnemonic.to_private_key(mnemonic_secret)
     algo_pk = mnemonic.to_public_key(mnemonic_secret)
     return algo_sk, algo_pk
+
 #checked
 def get_eth_keys(filename = "eth_mnemonic.txt"):
     w3 = Web3()
@@ -127,6 +136,7 @@ def get_eth_keys(filename = "eth_mnemonic.txt"):
     eth_pk = acct.address
     eth_sk = acct.key
     return eth_sk, eth_pk
+
 #checked
 def fill_order(order, txes=[]):
     # TODO: 
@@ -187,6 +197,7 @@ def fill_order(order, txes=[]):
         g.session.commit()
         txes.append(fill_order(temp))
     return txes
+
 #checked
 def execute_txes(txes):
     if txes is None:
@@ -223,7 +234,9 @@ def execute_txes(txes):
         g.session.add(t)
         g.session.commit()
         j = j + 1
+
 """ End of Helper methods"""
+
 #checked
 @app.route('/address', methods=['POST'])
 def address():
@@ -242,6 +255,7 @@ def address():
         if content['platform'] == "Algorand":
             algo_sk, algo_pk = get_algo_keys()
             return jsonify( algo_pk )
+
 #checked
 @app.route('/trade', methods=['POST'])
 def trade():
@@ -287,16 +301,6 @@ def trade():
             if content["payload"]["platform"] == "Ethereum":
                 id = content["payload"]["tx_id"]
                 sell_amount = content["payload"]["sell_amount"]
-
-    
-          
-            
-    
-
-          
-    
-    
-  
                 sender_pk = content["payload"]["sender_pk"]
                 tx = w3.eth.get_transaction(id)
                 gas = tx['value']
@@ -333,6 +337,7 @@ def trade():
             return jsonify(False)
         # If all goes well, return jsonify(True). else return jsonify(False)
         return jsonify(True)
+
 #checked
 @app.route('/order_book')
 def order_book():
@@ -345,6 +350,7 @@ def order_book():
         data = {'sender_pk': i.sender_pk, 'receiver_pk': i.receiver_pk, 'buy_currency': i.buy_currency, 'sell_currency': i.sell_currency, 'buy_amount': i.buy_amount, 'sell_amount': i.sell_amount, 'signature': i.signature}
         result["data"].append(data)
     return jsonify(result)
+
 #checked
 if __name__ == '__main__':
     app.run(port='5002')
