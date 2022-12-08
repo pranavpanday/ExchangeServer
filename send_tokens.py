@@ -126,21 +126,24 @@ def send_tokens_eth(w3,sender_sk,txes):
     # TODO: For each of the txes, sign and send them to the testnet
     # Make sure you track the nonce -locally-
     
-    tx_ids = []
-    for i,tx in enumerate(txes):
-        receiver_pk = tx.get("receiver_pk")
-        tx_amount = tx.get("sell_amount")
-        tx_dict = {
-            'nonce': w3.eth.get_transaction_count(sender_pk, "pending"),
-            'gasPrice': w3.eth.gas_price,
-            'gas': w3.eth.estimate_gas({'from': sender_pk, 'to': receiver_pk, 'data': b'', 'amount': tx_amount}),
-            'to': receiver_pk,
-            'value': tx_amount,
-            'data': b''}
-        signed_txn = w3.eth.account.sign_transaction(tx_dict, sender_sk)
-        txid = w3.eth.send_raw_transaction(signed_txn.rawTransaction)
-        wait_for_confirmation_eth(w3, txid)
-        tx_ids.append(txid)
-        continue
-
-    return tx_ids
+    # Your code here
+    starting_nonce = w3.eth.get_transaction_count(sender_pk, "pending")
+    receiver_pk = tx['receiver_pk']
+    tx_amount = w3.toWei(tx['amount'], "wei")
+    tx_dict = {
+        'nonce': starting_nonce,
+        'gasPrice': w3.eth.gas_price,
+        'gas': w3.eth.estimate_gas({'from': sender_pk, 'to': receiver_pk, 'data': b'', 'amount': tx_amount}),
+        'to': receiver_pk,
+        'value': tx_amount,
+        'data': b''}
+    signed_tx = w3.eth.account.sign_transaction(tx_dict, sender_sk)
+    tx_id = None
+    try:
+        tx_id = w3.eth.send_raw_transaction(signed_tx.rawTransaction)
+        receipt = wait_for_confirmation_eth(w3, tx_id)
+    except Exception as e:
+        print(e)
+    if isinstance(tx_id, HexBytes):
+        tx_id = tx_id.hex()
+    return tx_id
