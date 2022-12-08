@@ -13,6 +13,7 @@ import math
 import sys
 import traceback
 import send_tokens
+import copy
 
 from algosdk import mnemonic
 from algosdk import account
