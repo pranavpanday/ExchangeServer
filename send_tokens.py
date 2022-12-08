@@ -1,12 +1,7 @@
-#!/usr/bin/python3
-
 from algosdk.v2client import algod
 from algosdk.v2client import indexer
 from algosdk import account
 from algosdk.future import transaction
-from algosdk import mnemonic
-from hexbytes import HexBytes
-from models import Base, Order, TX, Log
 
 #checked
 def connect_to_algo(connection_type=''):
@@ -29,10 +24,9 @@ def connect_to_algo(connection_type=''):
 
 def send_tokens_algo( acl, sender_sk, txes):
     params = acl.suggested_params
-    
+
     # TODO: You might want to adjust the first/last valid rounds in the suggested_params
     #       See guide for details
-
     # TODO: For each transaction, do the following:
     #       - Create the Payment transaction 
     #       - Sign the transaction
@@ -55,7 +49,7 @@ def send_tokens_algo( acl, sender_sk, txes):
 
         try:
             print(f"Sending {tx['amount']} microalgo from {sender_pk} to {tx['receiver_pk']}" )
- 
+
             # TODO: Send the transaction to the testnet
             tx_confirm = acl.send_transaction(signed_tx)
             tx_id = signed_tx.transaction.get_txid()
@@ -84,18 +78,15 @@ def wait_for_confirmation_algo(client, txid):
     return txinfo
 
 ##################################
-
 from web3 import Web3
 from web3.middleware import geth_poa_middleware
 from web3.exceptions import TransactionNotFound
 import json
 import progressbar
 
-
 def connect_to_eth():
     IP_ADDR='3.23.118.2' #Private Ethereum
     PORT='8545'
-
     w3 = Web3(Web3.HTTPProvider('http://' + IP_ADDR + ':' + PORT))
     w3.middleware_onion.inject(geth_poa_middleware, layer=0) #Required to work on a PoA chain (like our private network)
     w3.eth.account.enable_unaudited_hdwallet_features()
@@ -125,28 +116,24 @@ def wait_for_confirmation_eth(w3, tx_hash):
 def send_tokens_eth(w3,sender_sk,txes):
     sender_account = w3.eth.account.privateKeyToAccount(sender_sk)
     sender_pk = sender_account._address
-
     # TODO: For each of the txes, sign and send them to the testnet
     # Make sure you track the nonce -locally-
-    
-    # Your code here
-    starting_nonce = w3.eth.get_transaction_count(sender_pk, "pending")
-    receiver_pk = txes['receiver_pk']
-    tx_amount = w3.toWei(txes['amount'], "wei")
-    tx_dict = {
-        'nonce': starting_nonce,
-        'gasPrice': w3.eth.gas_price,
-        'gas': w3.eth.estimate_gas({'from': sender_pk, 'to': receiver_pk, 'data': b'', 'amount': tx_amount}),
-        'to': receiver_pk,
-        'value': tx_amount,
-        'data': b''}
-    signed_tx = w3.eth.account.sign_transaction(tx_dict, sender_sk)
-    tx_id = None
-    try:
-        tx_id = w3.eth.send_raw_transaction(signed_tx.rawTransaction)
-        receipt = wait_for_confirmation_eth(w3, tx_id)
-    except Exception as e:
-        print(e)
-    if isinstance(tx_id, HexBytes):
-        tx_id = tx_id.hex()
-    return tx_id
+
+    tx_ids = []
+    for i,tx in enumerate(txes):
+        receiver_pk = tx.get("receiver_pk")
+        tx_amount = tx.get("sell_amount")
+        tx_dict = {
+            'nonce': w3.eth.get_transaction_count(sender_pk, "pending"),
+            'gasPrice': w3.eth.gas_price,
+            'gas': w3.eth.estimate_gas({'from': sender_pk, 'to': receiver_pk, 'data': b'', 'amount': tx_amount}),
+            'to': receiver_pk,
+            'value': tx_amount,
+            'data': b''}
+        signed_txn = w3.eth.account.sign_transaction(tx_dict, sender_sk)
+        txid = w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+        wait_for_confirmation_eth(w3, txid)
+        tx_ids.append(txid)
+        continue
+
+    return tx_ids
