@@ -172,7 +172,7 @@ def fill_order(order, txes=[]):
         order.counterparty_id = finalTransaction.id
         finalTransaction.counterparty_id = order.id
 
-        if order_obj.buy_amount == finalTransaction.sell_amount > 0:
+        if order.buy_amount == finalTransaction.sell_amount > 0:
             FirstOrder = {
                 "receiver_pk": finalTransaction.receiver_pk,
                 "amount": finalTransaction.buy_amount,
@@ -190,7 +190,7 @@ def fill_order(order, txes=[]):
             txes.append(FirstOrder)
             txes.append(SecondOrder)
 
-        elif order_obj.buy_amount > finalTransaction.sell_amount > 0:
+        elif order.buy_amount > finalTransaction.sell_amount > 0:
             FirstOrder = {
                 "receiver_pk": finalTransaction.receiver_pk,
                 "amount": finalTransaction.buy_amount,
